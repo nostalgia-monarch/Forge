@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>FORGE – Life RPG</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f0c"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="FORGE">
+<style>
+:root{--bg:#0b0f0c;--s:#141b16;--s2:#1f2b23;--g:#3ddc84;--a:#ffb020;--t:#e8f0ea;--m:#8fa396;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}html{background:var(--bg)}body{margin:0 auto;max-width:520px;padding:16px 16px 110px;background:var(--bg);color:var(--t);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:20px}.pill{background:var(--s);border-radius:99px;padding:4px 12px;margin-left:6px;color:var(--a);font-weight:700}
+.bar{height:10px;background:var(--s2);border-radius:9px;margin:10px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--g)}
+.m,small{color:var(--m);font-size:14px}small{display:block}.card{background:var(--s);border-radius:16px;padding:16px;margin:14px 0}h2{margin:0 0 6px;font-size:20px}
+.note{background:var(--s2);border-left:4px solid var(--a);padding:10px 12px;border-radius:8px;margin:10px 0}.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--s2);color:var(--t);cursor:pointer;min-height:44px}
+.chip.on{background:var(--g);color:#06210f;font-weight:700}.go{width:100%;background:var(--g);color:#06210f;font-weight:800;font-size:18px;margin-top:10px}.ghost{width:100%;margin-top:8px;background:transparent;border:1px solid var(--s2);color:var(--m)}
+.li{padding:10px 0;border-bottom:1px solid var(--s2);cursor:pointer}.li:last-child{border:0}.big{font-size:56px;font-weight:800;color:var(--g);text-align:center}
+input,textarea,select{width:100%;background:var(--s2);color:var(--t);border:1px solid #2c3b31;border-radius:12px;padding:10px;font:inherit;margin:6px 0}
+.at{display:flex;align-items:center;gap:8px;margin:6px 0}.at span{width:90px;font-size:14px}.at .bar{flex:1;margin:0}.bars{display:flex;gap:6px;align-items:flex-end;height:80px}.bars i{flex:1;background:var(--g);border-radius:6px 6px 0 0}
+details{margin:8px 0}summary{cursor:pointer;color:var(--g)}#ao{white-space:pre-wrap;margin-top:10px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:4px;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));background:var(--s)}
+nav button{flex:1;background:transparent;color:var(--m);font-size:12px;padding:6px 2px}nav button.on{background:var(--s2);color:var(--g)}
+</style></head><body><div id="app"></div>
+<nav><button data-t="t" onclick="tab='t';R()">⚔️<br>Today</button><button data-t="f" onclick="tab='f';R()">🎯<br>Focus</button><button data-t="s" onclick="tab='s';R()">😴<br>Sleep</button><button data-t="c" onclick="tab='c';R()">🧠<br>Coach</button><button data-t="m" onclick="tab='m';R()">🏆<br>Me</button></nav>
+<script>
+const $=q=>document.querySelector(q),A=$('#app'),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const T=ymd(new Date()),gap=(a,b)=>Math.round((new Date(b)-new Date(a))/864e5);
+const H0=[
+{id:'light',e:'🌅',n:'Morning daylight',a:'VIT',cue:'After I wake up and drink water, I will step outside into daylight for 10 minutes.',t:'Stand at an open door or window in daylight for 2 minutes.'},
+{id:'move',e:'💪',n:'Move your body',a:'STR',cue:'After I get dressed, I will do a bodyweight workout.',t:'Do 1 set of anything.'},
+{id:'code',e:'💻',n:'Web dev / AI study',a:'INT',tab:1,cue:'When I sit at my desk, I will do one focus session of web dev or AI study.',t:'Open the editor and write one line.'},
+{id:'bible',e:'📖',n:'Read my Bible',a:'WIS',cue:'After I brush my teeth tonight, I will read one chapter of my Bible.',t:'Read one verse.'},
+{id:'plan',e:'📝',n:'Pick tomorrow’s ONE thing',a:'FOC',cue:'When wind-down time starts, I will write down tomorrow’s ONE thing.',t:'Write one word.'},
+{id:'wind',e:'🌙',n:'Wind down',a:'VIT',cue:'When my wind-down alarm rings, I will dim the lights and put my phone on charge away from my bed.',t:'Put the phone on charge.'}];
+let S={xp:0,streak:0,best:0,sh:1,last:null,cov:null,total:0,cb:false,msg:'',done:{},pd:{},at:{},h:H0,wake:'06:30',hrs:8,sl:{},dump:[],key:'',model:'gemini-flash-latest',fd:25,fe:0,ft:'',fs:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem('forge2')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('forge2',JSON.stringify(S))}catch(e){}};
+(()=>{const e=S.cov&&S.cov>(S.last||'')?S.cov:S.last;if(!e)return;const g=gap(e,T)-1;if(g>0){const y=new Date();y.setDate(y.getDate()-1);
+if(S.sh>=g){S.sh-=g;S.cov=ymd(y);S.msg='🛡 A shield covered '+g+' missed day'+(g>1?'s':'')+'. Your streak is safe!'}
+else{S.streak=0;S.last=S.cov=null;S.cb=true;S.msg='Fresh start, zero guilt. Do anything today for a comeback bonus.'}save()}})();
+const EX=[['Pike push-ups',8],['Squats',20],['Push-ups',12],['Reverse lunges',10],['Plank (sec)',30],['Superman raises',12],['Diamond push-ups',8],['Glute bridges',15],['Mountain climbers (sec)',30],['Dead bugs',12],['Chair dips',10],['Burpees',8],['Wall sit (sec)',30],['Table rows',8]];
+const AT={STR:'Body 💪',INT:'Mind 🧠',WIS:'Spirit 📖',VIT:'Rest 😴',FOC:'Focus 🎯'};
+let tab='t',wk=null,rs=0,dp=null;
+const lvl=()=>Math.floor(S.xp/200)+1,sh=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const add=(x,a)=>{S.xp=Math.max(0,S.xp+x);S.at[a]=Math.max(0,(S.at[a]||0)+x)};
+function touch(){if(S.last===T)return;S.streak++;S.best=Math.max(S.best,S.streak);if(S.streak%7==0&&S.sh<2)S.sh++;S.last=T;S.cov=null;S.total++;if(S.cb){S.xp+=50;S.cb=false;S.msg='Comeback bonus +50 XP 🎉'}}
+function dn(i,l){const h=S.h[i],d=S.done[T]=S.done[T]||{},p=d[h.id]||0;
+ if(p){add(p==2?-25:-10,h.a);delete d[h.id]}else{d[h.id]=l;add(l==2?25:10,h.a);touch();if(S.h.every(x=>d[x.id])&&!S.pd[T]){S.pd[T]=1;add(30,'FOC');S.msg='Perfect day! +30 XP 🏆'}}save();R()}
+const sw=()=>{const lv=lvl()-1;wk=sh(EX).slice(0,4).map(x=>x[0]+': '+Math.round(x[1]*(1+lv*.04)));R()};
+const chip=(l,on,fn)=>`<button class="chip ${on?'on':''}" onclick="${fn}">${l}</button>`;
+const tm=(s,min)=>{const[h,m]=s.split(':').map(Number),t=((h*60+m+min)%1440+1440)%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+const f12=t=>{const[h,m]=t.split(':').map(Number);return((h+11)%12+1)+':'+String(m).padStart(2,'0')+(h<12?' AM':' PM')};
+function head(){const x=S.xp%200;return `<div class=top><b>FORGE</b><div><small style="display:inline">Lv ${lvl()}</small><span class=pill>🔥 ${S.streak}</span><span class=pill>🛡 ${S.sh}</span></div></div><div class=bar><i style="width:${x/2}%"></i></div><small>${x}/200 XP to Level ${lvl()+1}</small>${S.msg?`<p class=note>${S.msg}</p>`:''}`}
+function inst(){if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return'';return `<div class=note>📲 Keep FORGE in sight: ${dp?`<button onclick="dp.prompt()">Install app</button>`:'iPhone: Share → Add to Home Screen. Android: browser menu → Install app.'}</div>`}
+function tv(){const d=S.done[T]||{},n=S.h.findIndex(h=>!d[h.id]),h=S.h[n];let c=inst();
+ c+=h?`<div class=card><small>NEXT UP · just this one thing</small><h2>${h.e} ${esc(h.n)}</h2><p>${esc(h.cue)}</p>${h.id=='move'?`<button onclick="sw()">🎲 Suggest workout</button>${wk?'<p>'+wk.map(esc).join('<br>')+'</p>':''}`:''}${h.tab?`<button onclick="tab='f';R()">Open focus timer</button>`:''}<button class=go onclick="dn(${n},2)">Done (+25 XP)</button><button class=ghost onclick="dn(${n},1)">Tiny version (+10): ${esc(h.t)}</button></div>`
+ :`<div class=card><h2>All done 🎉</h2><p>Rest is part of the plan. See you tomorrow.</p></div>`;
+ return c+`<div class=card><h2>Today</h2>${S.h.map((x,i)=>`<div class=li onclick="dn(${i},2)">${d[x.id]?(d[x.id]==2?'✅':'🟡'):'⬜'} ${x.e} ${esc(x.n)}</div>`).join('')}<small>Tap a row to mark it done or undo it. 🟡 = tiny win, which still counts.</small></div>`}
+function fstart(){S.ft=$('#ft').value;S.fe=Date.now()+S.fd*6e4;save();R()}
+function fv(){const run=S.fe>Date.now();
+ return `<div class=card><h2>Focus session</h2>${run?`<div id=tmr class=big></div><p class=m style="text-align:center">${esc(S.ft)}</p><button class=ghost onclick="S.fe=0;save();R()">Stop</button>`:`<input id=ft placeholder="What’s the ONE thing?" value="${esc(S.ft)}"><div class=row>${[15,25,45].map(m=>chip(m+' min',S.fd==m,`S.fd=${m};R()`)).join('')}</div><button class=go onclick="fstart()">Start</button>`}</div>
+ <div class=card><h2>Brain dump</h2><p class=m>Get stray thoughts out of your head so they stop competing for attention.</p><input id=bd placeholder="Type a thought or task"><button onclick="bd()">Add</button>${S.dump.map((x,i)=>`<div class=li><b>${esc(x.t)}</b>${x.s?`<div class=m style="white-space:pre-wrap">${esc(x.s)}</div>`:''}<div class=row><button onclick="S.dump.splice(${i},1);save();R()">✓ Done</button>${S.key?`<button onclick="brk(${i})">🔨 Tiny steps</button>`:''}</div></div>`).join('')}</div>`}
+function bd(){const v=$('#bd').value.trim();if(v){S.dump.unshift({t:v});save();R()}}
+async function ai(p){const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+S.model+':generateContent?key='+encodeURIComponent(S.key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:p}]}]})});const j=await r.json();if(!r.ok)throw new Error(j.error&&j.error.message||'AI error');return j.candidates[0].content.parts[0].text}
+async function brk(i){const x=S.dump[i];x.s='Thinking…';R();try{x.s=await ai('Break this task into 4 to 6 tiny concrete steps. The first step must take under 2 minutes. Plain text, numbered, no intro: '+x.t)}catch(e){x.s='AI error: '+e.message}save();R()}
+function sv(){const bed=tm(S.wake,-S.hrs*60),wind=tm(bed,-60),days=[...Array(7)].map((_,k)=>{const d=new Date();d.setDate(d.getDate()-6+k);return ymd(d)});
+ return `<div class=card><h2>Sleep routine</h2><p class=m>Wake time</p><input type=time value="${S.wake}" onchange="S.wake=this.value;save();R()"><p class=m>Hours of sleep I’m aiming for</p><select onchange="S.hrs=+this.value;save();R()">${[7,7.5,8,8.5,9].map(h=>`<option ${h==S.hrs?'selected':''}>${h}</option>`).join('')}</select>
+ <div class=note>Wind-down starts <b>${f12(wind)}</b><br>Lights out <b>${f12(bed)}</b><br>Wake up <b>${f12(S.wake)}</b>, even on weekends</div></div>
+ <div class=card><h2>How did you sleep last night?</h2><div class=row>${[['<6h',5],['6–7h',6.5],['7–8h',7.5],['8h+',8.5]].map(o=>chip(o[0],S.sl[T]==o[1],`S.sl['${T}']=${o[1]};save();R()`)).join('')}</div><div class=bars>${days.map(d=>`<i style="height:${(S.sl[d]||0)*10}%;opacity:${S.sl[d]?1:.15}"></i>`).join('')}</div><small>Last 7 days</small></div>
+ <div class=card><h2>Wind-down checklist</h2><p>• Dim the lights and put the phone on charge across the room<br>• Write tomorrow’s ONE thing<br>• Read your Bible<br>• Next morning: daylight within 30 minutes of waking</p><p class=m>Ask a doctor or pharmacist before using melatonin or any sleep aid.</p></div>`}
+function cv(){return `<div class=card><h2>AI Coach 🧠</h2>${S.key?`<textarea id=aq rows=3 placeholder="e.g. I skipped 2 days, what now?"></textarea><button class=go onclick="ask()">Ask coach</button><div id=ao></div>`:`<p class=m>Add a free Gemini API key in Me → AI settings to switch this on. Without it, every other feature still works offline.</p>`}</div>`}
+async function ask(){const v=$('#aq').value.trim();if(!v)return;const o=$('#ao');o.textContent='Thinking…';try{o.textContent=await ai('You are FORGE Coach: a warm, concise coach for a person in Nigeria with ADHD who wants to build habits, become a web developer and AI expert, read the Bible daily, sleep well and train with bodyweight only. Be shame-free, concrete and brief (max 120 words). Level '+lvl()+', streak '+S.streak+'. Question: '+v)}catch(e){o.textContent='AI error: '+e.message}}
+const SCI=[['Fixed wake time + morning daylight','Moderate. Most adults with ADHD show a delayed body clock, and small trials found morning bright light shifted it and eased symptoms. Those trials used light lamps; outdoor daylight is a low-risk stand-in that I could not find tested.'],
+['If-then cue for every habit','Strong in general (meta-analysis of 94 studies, d≈0.65) and helpful in children with ADHD. Adult ADHD evidence is thinner.'],
+['Movement every day','Moderate. A 2025 meta-analysis found acute and chronic exercise improved inhibitory control in adults with ADHD, but most studies are in children and short-term effects fade.'],
+['Gamification kept light','Weak. Reviews say evidence on game elements for ADHD is mixed and scarce, so XP is a nudge, not the plan.'],
+['Tiny versions, streak shields, comeback bonus','Practical, not directly tested. Matches the shame-free design ADHD apps like Mindflow and FocusFlow advertise.'],
+['One next action, focus timer, brain dump','Practical and widely used. I found no studies proving them.']];
+function mv(){return `<div class=card><h2>Stats</h2><p>⭐ ${S.xp} XP · Lv ${lvl()} · Best streak ${S.best} · Days active ${S.total} · Focus sessions ${S.fs}</p>${Object.keys(AT).map(k=>`<div class=at><span>${AT[k]}</span><div class=bar><i style="width:${Math.min(100,(S.at[k]||0)/5)}%"></i></div></div>`).join('')}</div>
+ <div class=card><h2>My habits</h2><p class=m>Edit your if-then plan and tiny version. Specific plans work best.</p>${S.h.map((h,i)=>`<details><summary>${h.e} ${esc(h.n)}</summary><textarea rows=2 oninput="S.h[${i}].cue=this.value;save()">${esc(h.cue)}</textarea><input value="${esc(h.t)}" oninput="S.h[${i}].t=this.value;save()"><button onclick="S.h.splice(${i},1);save();R()">Delete</button></details>`).join('')}<input id=nh placeholder="New habit name"><button onclick="nh()">Add habit</button></div>
+ <div class=card><h2>Why it’s built this way</h2>${SCI.map(s=>`<details><summary>${s[0]}</summary><p class=m>${s[1]}</p></details>`).join('')}<small>Not medical advice. Ideas borrowed from apps like Mindflow (one next step, shame-free tone, AI task breakdown), not copied.</small></div>
+ <div class=card><details><summary>AI settings</summary><p class=m>Optional. Get a free key at aistudio.google.com/apikey. It is stored only on this device, and your messages go to Google. I could not test this connection from here.</p><input type=password placeholder="Gemini API key" value="${esc(S.key)}" oninput="S.key=this.value.trim();save()"><input value="${esc(S.model)}" oninput="S.model=this.value.trim();save()"></details>
+ ${rs?`<button class=go onclick="localStorage.removeItem('forge2');location.reload()">Yes, reset everything</button>`:`<button class=ghost onclick="rs=1;R()">Reset all progress</button>`}</div>`}
+function nh(){const v=$('#nh').value.trim();if(v){S.h.push({id:'c'+Date.now(),e:'⭐',n:v,a:'FOC',cue:'When ___, I will '+v.toLowerCase()+'.',t:'Do it for 1 minute.'});save();R()}}
+function R(){A.innerHTML=head()+({t:tv,f:fv,s:sv,c:cv,m:mv}[tab])();document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab))}
+setInterval(()=>{if(!S.fe)return;const l=S.fe-Date.now();if(l<=0){S.fe=0;S.fs++;add(25,'FOC');touch();S.msg='Focus session complete! +25 XP 🎯';try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}save();R()}else{const e=$('#tmr');if(e)e.textContent=String(Math.floor(l/6e4)).padStart(2,'0')+':'+String(Math.floor(l/1e3)%60).padStart(2,'0')}},500);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;if(tab=='t')R()});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+R();
+</script></body></html>
